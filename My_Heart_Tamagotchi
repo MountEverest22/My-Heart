@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Heart Tamagotchi 🩵</title>
+<style>
+  :root{
+    --bg:#0b0b14;
+    --txt:#ffffff;
+    --muted:rgba(255,255,255,.72);
+    --accent:#ff4d6d;
+    --blue:#69c6ff;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+    background: radial-gradient(1200px 700px at 30% 10%, #1b1b3b 0%, var(--bg) 60%);
+    color:var(--txt);
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    padding:22px;
+  }
+  .container{
+    width:min(560px, 92vw);
+    background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03));
+    border:1px solid rgba(255,255,255,.10);
+    border-radius:18px;
+    padding:20px 18px 18px;
+    box-shadow: 0 25px 90px rgba(0,0,0,.45);
+  }
+  h2{margin:0 0 6px; letter-spacing:-0.02em;}
+  .sub{margin:0 0 16px; color:var(--muted); font-size:14px;}
+  .heartWrap{
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    height:140px;
+    margin:10px 0 2px;
+  }
+  .heart{
+    font-size:92px;
+    transition: transform .18s ease, filter .18s ease;
+    will-change: transform, filter;
+  }
+  .shake{ animation: shake .22s linear 1; }
+  @keyframes shake{
+    0%{transform:translateX(0) scale(1.05)}
+    25%{transform:translateX(-6px) scale(1.05)}
+    50%{transform:translateX(6px) scale(1.05)}
+    75%{transform:translateX(-4px) scale(1.05)}
+    100%{transform:translateX(0) scale(1.05)}
+  }
+  .level{
+    margin-top:4px;
+    color:var(--muted);
+    font-size:14px;
+  }
+  .bar{
+    height:10px;
+    background: rgba(255,255,255,.08);
+    border:1px solid rgba(255,255,255,.10);
+    border-radius:999px;
+    overflow:hidden;
+    margin:12px 6px 6px;
+  }
+  .fill{
+    height:100%;
+    width:0%;
+    background: linear-gradient(90deg, var(--accent), var(--blue));
+    transition: width .25s ease;
+  }
+  .buttons{
+    display:flex;
+    flex-wrap:wrap;
+    gap:10px;
+    justify-content:center;
+    margin-top:14px;
+  }
+  button{
+    padding:12px 14px;
+    border:none;
+    border-radius:12px;
+    font-size:15px;
+    cursor:pointer;
+    color:white;
+    background: rgba(255,255,255,.08);
+    border:1px solid rgba(255,255,255,.12);
+    transition: transform .08s ease, border-color .12s ease, background .12s ease;
+    user-select:none;
+  }
+  button:hover{
+    transform: translateY(-1px);
+    border-color: rgba(255,77,109,.55);
+    background: rgba(255,77,109,.12);
+  }
+  button:active{ transform: translateY(1px) scale(.98); }
+  .danger:hover{
+    border-color: rgba(105,198,255,.55);
+    background: rgba(105,198,255,.12);
+  }
+  .row2{
+    display:flex;
+    gap:10px;
+    justify-content:center;
+    margin-top:10px;
+  }
+  .small{
+    font-size:13px;
+    padding:10px 12px;
+    opacity:.92;
+  }
+  .message{
+    margin-top:16px;
+    min-height:92px;
+    font-size:15px;
+    line-height:1.5;
+    color: rgba(255,255,255,.94);
+    white-space: pre-wrap;
+  }
+</style>
+</head>
+<body>
+  <div class="container">
+    <h2>Take care of our heart 🩵</h2>
+    <p class="sub">Feed it. Evolve it. Even if you break it… it still loves you.</p>
+
+    <div class="heartWrap">
+      <div id="heart" class="heart">💔</div>
+    </div>
+
+    <div class="level">
+      Love Level: <span id="level">0</span> / <span id="maxLevel">20</span>
+    </div>
+    <div class="bar"><div id="fill" class="fill"></div></div>
+
+    <div class="buttons">
+      <button onclick="feed('cupcake')">🧁 Cupcake (+1)</button>
+      <button onclick="feed('sushi')">🍣 Sushi (+1)</button>
+      <button onclick="feed('wings')">🍗 Wings (+1)</button>
+      <button onclick="feed('corn')">🌽 Corn (??)</button>
+      <button class="danger" onclick="hammer()">🔨 Hammer (–1)</button>
+    </div>
+
+    <div class="row2">
+      <button class="small" onclick="resetGame()">Reset</button>
+    </div>
+
+    <div id="message" class="message"></div>
+  </div>
+
+<script>
+  const MAX_LEVEL = 20;
+  const KEY = "love_tamagotchi_v6";
+
+  function heartStage(level){
+    if (level <= 0) return "broken";
+    if (level <= 4) return "red";
+    if (level <= 9) return "pink";
+    if (level <= 14) return "sparkle";
+    if (level <= 19) return "fire";
+    return "blue";
+  }
+
+  let state = load() ?? {
+    level: 0,
+    deck: [],
+    lastHurt: null,
+    cornStreak: 0
+  };
+
+  const specialMaxMessage =
+`Akasha, you’re the best thing that has ever happened to me and I will never stop loving you, no matter the distance. Through thick and thin, I will stand by your side no matter what. I will always be proud of you and I will always consider myself lucky for having you in my life. I'll love you to the moon and back, I'll love you to the sun and back, I'll love you for an enternity, and don't ever forget that. Happy Valentines Day my love 🩵`;
+
+  const positiveMsgs = [
+    "You’re my morning coffee.",
+    "You’re sweeter than vanilla.",
+    "You complete me.",
+    "My love for you knows no distance.",
+    "Tu me manques.",
+    "Tu me combles.",
+    "You feel like home to me.",
+    "You’re my favorite person.",
+    "I choose you — again and again.",
+    "You make ordinary days feel special.",
+    "If I could, I’d hug you through the screen.",
+    "You’re my calm, my fun, my person.",
+    "I’m proud of you — always.",
+    "I’m grateful for you every day.",
+    "You make my heart feel safe.",
+    "I love you more than yesterday.",
+    "You’re the best part of my day."
+  ];
+
+  const hurtMsgs = [
+    "Owa.",
+    "HEY! It’s okay… I still love you.",
+    "No matter how bad it gets, I still love you.",
+    "That hurt… but I’m still yours.",
+    "Break noted. Love unchanged."
+  ];
+
+  const cornHypeMsgs = [
+    "oh wow that’s good",
+    "holy crap, give me more of that",
+    "WAIT… that’s actually amazing",
+    "okay okay… corn is elite",
+    "why is this so good??",
+    "i’m addicted now",
+    "more. immediately."
+  ];
+
+  const cornGibberishMsgs = [
+    "brzzzt… corncore online…",
+    "wæææ… 🌽🌽… bleep bloop…",
+    "krrrsh— bØnk… c0rn…",
+    "∆∆∆ corn.wav loading…",
+    "hrrm… zzz… c o r n …",
+    "ERROR: kernels exceeded limit",
+    "signal lost… returning to corn…"
+  ];
+
+  // DOM
+  const heartEl = document.getElementById("heart");
+  const levelEl = document.getElementById("level");
+  const maxLevelEl = document.getElementById("maxLevel");
+  const msgEl = document.getElementById("message");
+  const fillEl = document.getElementById("fill");
+  maxLevelEl.textContent = String(MAX_LEVEL);
+
+  function clamp(n, min, max){ return Math.max(min, Math.min(max, n)); }
+  function shuffle(arr){
+    for (let i = arr.length - 1; i > 0; i--){
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+  function setMessage(text){ msgEl.textContent = text; }
+  function progressPercent(level){
+    const capped = clamp(level, 0, MAX_LEVEL);
+    return (capped / MAX_LEVEL) * 100;
+  }
+  function ensureDeck(){
+    if (!Array.isArray(state.deck) || state.deck.length === 0){
+      state.deck = shuffle(positiveMsgs.slice());
+      save(state);
+    }
+  }
+  function drawPositiveMessage(){
+    ensureDeck();
+    const msg = state.deck.pop();
+    save(state);
+    return msg;
+  }
+  function drawHurtMessage(){
+    if (hurtMsgs.length === 1) return hurtMsgs[0];
+    let msg = hurtMsgs[Math.floor(Math.random() * hurtMsgs.length)];
+    if (state.lastHurt && hurtMsgs.length > 1){
+      let tries = 0;
+      while (msg === state.lastHurt && tries < 6){
+        msg = hurtMsgs[Math.floor(Math.random() * hurtMsgs.length)];
+        tries++;
+      }
+    }
+    state.lastHurt = msg;
+    save(state);
+    return msg;
+  }
+
+  // Corn override: switch heart emoji during special corn streaks
+  function cornOverrideEmoji(){
+    const n = state.cornStreak || 0;
+    if (n === 5) return "🫨";
+    if (n === 11) return "🫠";
+    if (n === 12) return "😵‍💫";
+    if (n >= 13) return "💀";
+    return null;
+  }
+
+  function updateHeartVisual(pop=false, shakeAnim=false){
+    const lvl = state.level;
+
+    // base evolution emoji
+    let emoji;
+    const stage = heartStage(lvl);
+    if (stage === "broken") emoji = "💔";
+    else if (stage === "red") emoji = "❤️";
+    else if (stage === "pink") emoji = "🩷";
+    else if (stage === "sparkle") emoji = "💖";
+    else if (stage === "fire") emoji = "❤️‍🔥";
+    else emoji = "🩵";
+
+    // apply corn override (only for the special streak numbers)
+    const override = cornOverrideEmoji();
+    if (override) emoji = override;
+
+    heartEl.textContent = emoji;
+
+    // keep your glow/scale based on the real evolution stage (feels consistent)
+    if (stage === "broken"){
+      heartEl.style.filter = "drop-shadow(0 0 8px rgba(255,255,255,.10))";
+      heartEl.style.transform = "scale(1.05)";
+    } else if (stage === "red"){
+      heartEl.style.filter = "drop-shadow(0 0 10px rgba(255,77,109,.45))";
+      heartEl.style.transform = "scale(1.15)";
+    } else if (stage === "pink"){
+      heartEl.style.filter = "drop-shadow(0 0 12px rgba(255,122,181,.65))";
+      heartEl.style.transform = "scale(1.22)";
+    } else if (stage === "sparkle"){
+      heartEl.style.filter = "drop-shadow(0 0 14px rgba(255,77,109,.65))";
+      heartEl.style.transform = "scale(1.30)";
+    } else if (stage === "fire"){
+      heartEl.style.filter = "drop-shadow(0 0 16px rgba(255,106,61,.65))";
+      heartEl.style.transform = "scale(1.38)";
+    } else {
+      heartEl.style.filter = "drop-shadow(0 0 18px rgba(105,198,255,.88))";
+      heartEl.style.transform = "scale(1.48)";
+    }
+
+    if (pop){
+      const prev = heartEl.style.transform;
+      heartEl.style.transform = prev + " scale(1.08)";
+      setTimeout(() => updateHeartVisual(false,false), 110);
+      return;
+    }
+
+    if (shakeAnim){
+      heartEl.classList.remove("shake");
+      void heartEl.offsetWidth;
+      heartEl.classList.add("shake");
+      setTimeout(() => heartEl.classList.remove("shake"), 240);
+    }
+
+    levelEl.textContent = String(lvl);
+    fillEl.style.width = progressPercent(lvl) + "%";
+    save(state);
+  }
+
+  function resetCornStreak(){
+    state.cornStreak = 0;
+    save(state);
+  }
+
+  function feed(type){
+    if (type === "corn"){
+      state.cornStreak = (state.cornStreak ?? 0) + 1;
+      save(state);
+
+      const n = state.cornStreak;
+
+      if (n <= 4){
+        setMessage(cornHypeMsgs[Math.floor(Math.random() * cornHypeMsgs.length)]);
+      } else if (n === 5){
+        setMessage("uh oh fünf Minuten!!! 🫨");
+      } else if (n >= 6 && n <= 10){
+        setMessage(cornGibberishMsgs[Math.floor(Math.random() * cornGibberishMsgs.length)]);
+      } else if (n === 11){
+        setMessage("ah shit box, I’m too full 🫠");
+      } else if (n === 12){
+        setMessage("I said I’m too full, nein danke bitte 😵‍💫");
+      } else {
+        setMessage("time of death: Valentine’s Day. Cause: corn overdose 💀");
+      }
+
+      updateHeartVisual(true, false);
+      return;
+    }
+
+    resetCornStreak();
+
+    if (state.level < MAX_LEVEL){
+      state.level = clamp(state.level + 1, 0, MAX_LEVEL);
+    }
+
+    if (state.level === MAX_LEVEL){
+      setMessage(specialMaxMessage);
+    } else {
+      setMessage(drawPositiveMessage());
+    }
+
+    updateHeartVisual(true, false);
+  }
+
+  function hammer(){
+    resetCornStreak();
+
+    if (state.level === 0){
+      setMessage(drawHurtMessage());
+      updateHeartVisual(false, true);
+      return;
+    }
+
+    state.level = clamp(state.level - 1, 0, MAX_LEVEL);
+    setMessage(drawHurtMessage());
+    updateHeartVisual(false, true);
+  }
+
+  function resetGame(){
+    state.level = 0;
+    state.deck = [];
+    state.lastHurt = null;
+    state.cornStreak = 0;
+    save(state);
+    setMessage("Reset. Feed me. 🧁🍣🍗🌽");
+    updateHeartVisual(false, false);
+  }
+
+  function save(obj){
+    try { localStorage.setItem(KEY, JSON.stringify(obj)); } catch {}
+  }
+  function load(){
+    try {
+      const raw = localStorage.getItem(KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch { return null; }
+  }
+
+  // init
+  updateHeartVisual(false, false);
+  if (!msgEl.textContent){
+    setMessage("Feed me so I can grow. 🧁🍣🍗🌽");
+  }
+
+  window.feed = feed;
+  window.hammer = hammer;
+  window.resetGame = resetGame;
+</script>
+</body>
+</html>
